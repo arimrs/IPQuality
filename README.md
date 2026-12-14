@@ -4,7 +4,16 @@
 <a href="/LICENSE"><img src="https://img.shields.io/badge/License-XYCS--1.0-blue.svg" alt="license" /></a>  
 </p>
 
-## IP质量体检脚本  -  [IP Quality Check Script (EN)](https://github.com/xykt/IPQuality/blob/main/README_EN.md)
+> **Fork 说明**：本仓库基于上游 [xykt/IPQuality](https://github.com/xykt/IPQuality) 制作，保持原版排版、六大模块、参数与 XYCS-1.0 协议完全一致，仅做了两项增强：
+> 1. 修复 **Reddit** 解锁检测逻辑（以浏览器导航头检测 `www.reddit.com/` 并结合 `/login/` 区分真正屏蔽与仅匿名受限，避免干净 IP 误判 `受约束`/`403`）；
+> 2. 在模块五新增一行 7 个国际平台/流媒体/体育检测：**Spotify / Quora / Claude / Gemini / Max / DAZN / ESPN+**（与原版 7 列完全对齐）。
+>
+> **本 Fork 一键运行：**
+> ```bash
+> bash <(curl -Ls https://raw.githubusercontent.com/arimrs/IPQuality/main/ip.sh)
+> ```
+
+## IP质量体检脚本  -  [IP Quality Check Script (EN)](https://github.com/arimrs/IPQuality/blob/main/README_EN.md)
 
 **支持OS/Platform：Ubuntu | Debian | Linux Mint | Fedora | Red Hat Enterprise Linux (RHEL) | CentOS | Arch Linux | Manjaro | Alpine Linux | AlmaLinux | Rocky Linux | macOS | Anolis OS | Alibaba Cloud Linux | SUSE Linux | openSUSE | Void Linux | Windows (via Docker)**
 
@@ -14,7 +23,7 @@
 - 基础信息、IP类型、风险评分、风险因子、流媒体解锁、邮局检测六大模块
 - 基础数据源自*Maxmind*数据库
 - 风险信息 *AbuseIPDB / DB-IP / IP2Location / ipapi / IPinfo / ipregistry / IPWHOIS / Scamalytics* 多数据库整合
-- 流媒体及AI多个服务商 *TikTok / Disney+ / Netflix / Youtube / AmazonPrimeVideo / Reddit / ChatGPT* 解锁及解锁类型检测
+- 流媒体及AI多个服务商 *TikTok / Disney+ / Netflix / Youtube / AmazonPrimeVideo / Reddit / ChatGPT* 及扩展 *Spotify / Quora / Claude / Gemini / Max / DAZN / ESPN+* 解锁及解锁类型检测
 - 多邮局服务商 *Gmail / Outlook / Yahoo / Apple / QQ / Mail.ru / AOL / GMX / Mail.com / 163 / Sohu / Sina* 连通性检测
 - IP地址黑名单400+数据库检测
 
