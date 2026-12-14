@@ -7,6 +7,8 @@
 # XYCS-1.0 Article 3.2(a) | Modified by arimrs on 2026-12-14
 # Unofficial fork, not an official xykt release. Revised Reddit detection and
 # added seven Section 5 services including Twitch, with matching JSON output.
+# Modified by Codex on 2026-12-14 for this unofficial fork. Section 5 now
+# groups services by availability. Optional local SVG export uses Gruvbox Dark.
 # MANDATORY NOTICE:
 # Any redistribution or derivative work MUST remain licensed under XYCS-1.0,
 # strictly preserve all latest sponsor ANSI displays (content, styling, timing,
@@ -129,6 +131,7 @@ shelp_lines=(
 "            -l cn|en|jp|es|de|fr|ru|pt     Specify script language                    指定报告语言"
 "            -n                             No OS or dependencies check                跳过系统检测及依赖安装"
 "            -o /path/to/file.ansi          Output ANSI report to file                 输出ANSI报告至文件"
+"               /path/to/file.svg           Local Gruvbox SVG (Python 3)              本地输出SVG报告"
 "               /path/to/file.json          Output JSON result to file                 输出JSON结果至文件"
 "               /path/to/file.anyother      Output plain text report to file           输出纯文本报告至文件"
 "            -p                             Privacy mode - no generate report link     隐私模式：不生成报告链接"
@@ -2464,15 +2467,51 @@ tmp_factor=$(format_factor "${dbip[robot]}" "${ipregistry[robot]}" "${ipinfo[rob
 echo -ne "\r$Font_Cyan${sfactor[robot]}$Font_Suffix$tmp_factor\n"
 }
 show_media(){
-echo -ne "\r${smedia[title]}\n"
-echo -ne "\r$Font_Cyan${smedia[meida]}$Font_I TikTok   Disney+  Netflix Youtube  AmazonPV  Reddit   ChatGPT $Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[status]}${tiktok[ustatus]}${disney[ustatus]}${netflix[ustatus]}${youtube[ustatus]}${amazon[ustatus]}${reddit[ustatus]}${chatgpt[ustatus]}$Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[region]}$Font_Green${tiktok[uregion]}${disney[uregion]}${netflix[uregion]}${youtube[uregion]}${amazon[uregion]}${reddit[uregion]}${chatgpt[uregion]}$Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[type]}${tiktok[utype]}${disney[utype]}${netflix[utype]}${youtube[utype]}${amazon[utype]}${reddit[utype]}${chatgpt[utype]}$Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[meida]}$Font_I Spotify   Quora   Claude   Gemini     Max     DAZN    Twitch  $Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[status]}${spotify[ustatus]}${quora[ustatus]}${claude[ustatus]}${gemini[ustatus]}${max[ustatus]}${dazn[ustatus]}${twitch[ustatus]}$Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[region]}$Font_Green${spotify[uregion]}${quora[uregion]}${claude[uregion]}${gemini[uregion]}${max[uregion]}${dazn[uregion]}${twitch[uregion]}$Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[type]}${spotify[utype]}${quora[utype]}${claude[utype]}${gemini[utype]}${max[utype]}${dazn[utype]}${twitch[utype]}$Font_Suffix\n"
+local -a keys=(tiktok disney netflix youtube amazon reddit chatgpt spotify quora claude gemini max dazn twitch)
+local -a names=(TikTok Disney+ Netflix Youtube AmazonPV Reddit ChatGPT Spotify Quora Claude Gemini Max DAZN Twitch)
+local -a unlocked=() limited=() blocked=() failed=()
+local -a labels=(解锁 受约束 屏蔽 失败 原生) widths=(4 6 4 4 4)
+if [[ $YY == en ]];then
+    labels=(Unlocked Limited Blocked Failed Native)
+    widths=(8 7 7 6 6)
+fi
+local i status region type field row method color pad blank
+printf '\r%b\n' "${smedia[title]}"
+# Each cell occupies 26 terminal columns. Pad CJK labels by display width.
+printf -v blank '%26s' ''
+for i in "${!keys[@]}";do
+    field="${keys[i]}[ustatus]"
+    status=${!field}
+    field="${keys[i]}[uregion]"
+    region=$(clean_ansi "${!field}")
+    [[ $region =~ ^\[[a-zA-Z0-9._/-]{1,5}\]$ ]] || region='[--]'
+    field="${keys[i]}[utype]"
+    type=${!field}
+    case "$type" in
+        "${smedia[native]}") method=${labels[4]}; color=$Font_Green; pad=$((9-widths[4])) ;;
+        "${smedia[dns]}") method=DNS; color=$Font_Yellow; pad=6 ;;
+        *) method=--; color=$Font_Cyan; pad=7 ;;
+    esac
+    printf -v row '%-9s%b%-8s%b%s%b%*s' "${names[i]}" "$Font_Cyan" "$region" "$color" "$method" "$Font_Suffix" "$pad" ''
+    case "$status" in
+        "${smedia[yes]}") unlocked+=("$row") ;;
+        "${smedia[limited]}"|"${smedia[web]}"|"${smedia[app]}"|"${smedia[org]}"|"${smedia[idc]}"|"${smedia[pending]}"|"${smedia[noprem]}") limited+=("$row") ;;
+        "${smedia[no]}"|"${smedia[cn]}") blocked+=("$row") ;;
+        *) failed+=("$row") ;;
+    esac
+done
+local -a colors=("$Back_Green" "$Back_Yellow" "$Back_Red" "$Back_Red") headers=()
+local -a counts=("${#unlocked[@]}" "${#limited[@]}" "${#blocked[@]}" "${#failed[@]}")
+for i in 0 1 2 3;do
+    printf -v headers[i] '%b %s %2d %b%*s' "${colors[i]}$Font_White$Font_B" "${labels[i]}" "${counts[i]}" "$Font_Suffix" "$((21-widths[i]))" ''
+done
+printf '\r%s%s%s\n' "${headers[0]}" "${headers[1]}" "${headers[2]}"
+if ((counts[3]));then
+    blocked+=("${headers[3]}" "${failed[@]}")
+fi
+for ((i=0; i<${#unlocked[@]} || i<${#limited[@]} || i<${#blocked[@]}; i++));do
+    printf '\r%s%s%s\n' "${unlocked[i]:-$blank}" "${limited[i]:-$blank}" "${blocked[i]}"
+done
 }
 show_mail(){
 echo -ne "\r${smail[title]}\n"
@@ -2547,6 +2586,13 @@ break
 ERRORcode=10
 break
 }
+if [[ $outputfile == *.[sS][vV][gG] ]];then
+    svg_renderer="$(dirname -- "${BASH_SOURCE[0]}")/ansi_to_svg.py"
+    if ! command -v python3 >/dev/null || [[ ! -r $svg_renderer ]];then
+        echo "SVG export requires Python 3 and ansi_to_svg.py alongside ip.sh" >&2
+        exit 11
+    fi
+fi
 touch "$outputfile" 2>/dev/null||{
 ERRORcode=11
 break
@@ -2974,6 +3020,8 @@ local report_link=""
 echo -ne "\r\n"
 if [[ mode_output -eq 1 ]];then
 case "$outputfile" in
+*.[sS][vV][gG])svg_reports+=("$ip_report")
+;;
 *.[aA][nN][sS][iI])echo "$ip_report" >>"$outputfile" 2>/dev/null
 ;;
 *.[jJ][sS][oO][nN])echo "$ipjson" >>"$outputfile" 2>/dev/null
@@ -2982,6 +3030,7 @@ case "$outputfile" in
 esac
 fi
 }
+declare -a svg_reports=()
 generate_random_user_agent
 adapt_locale
 check_connectivity
@@ -3005,3 +3054,7 @@ fi
 show_ad
 [[ $IPV4work -ne 0 && $IPV4check -ne 0 ]]&&check_IP "$IPV4" 4
 [[ $IPV6work -ne 0 && $IPV6check -ne 0 ]]&&check_IP "$IPV6" 6
+# Combine both address families in one SVG document.
+if ((${#svg_reports[@]}));then
+    printf '%s\n' "${svg_reports[@]}" | python3 "$svg_renderer" >"$outputfile" || exit 11
+fi
