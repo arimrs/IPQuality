@@ -4,13 +4,18 @@
 <a href="/LICENSE"><img src="https://img.shields.io/badge/License-XYCS--1.0-blue.svg" alt="license" /></a>  
 </p>
 
-> **Fork Notice**: This repository is a minimal fork of [xykt/IPQuality](https://github.com/xykt/IPQuality) preserving the exact original layout, flags, sections, and XYCS-1.0 license, with only two enhancements:
+> **Unofficial fork modified by arimrs on 2026-12-14.** This is not an official release of [xykt/IPQuality](https://github.com/xykt/IPQuality). It retains the upstream layout, flags, sponsors and XYCS-1.0 license.
 > 1. Fixed **Reddit** unlock detection (browser-grade `www.reddit.com/` probe + `/login/` fallback to distinguish true IP blocks from anonymous-only restrictions);
-> 2. Added a matching 7-column second row in Section 5 for **Spotify / Quora / Claude / Gemini / Max / DAZN / ESPN+**.
+> 2. Added a matching 7-column second row in Section 5 for **Spotify / Quora / Claude / Gemini / Max / DAZN / Twitch**.
 >
-> **Run this fork directly:**
+> **Latest main branch**
 > ```bash
 > bash <(curl -Ls https://raw.githubusercontent.com/arimrs/IPQuality/main/ip.sh) -E
+> ```
+>
+> **Pinned release to avoid stale main branch responses**
+> ```bash
+> bash <(curl -Ls https://raw.githubusercontent.com/arimrs/IPQuality/v2026-12-14-fork2/ip.sh) -E
 > ```
 
 ## IP Quality Check Script  -  [IP质量体检脚本 (中文)](https://github.com/arimrs/IPQuality/blob/main/README.md)
@@ -23,7 +28,7 @@
 - Six modules: Basic Information, IP Type, Risk Score, Risk Factors, Streaming Media Unlocking, and Post Office Check
 - Basic data sourced from the *Maxmind* database
 - Risk information integrated from multiple databases: *AbuseIPDB / DB-IP / IP2Location / ipapi / IPinfo / ipregistry / IPWHOIS / Scamalytics*
-- Streaming and AI service providers' unlocking and type detection: *TikTok / Disney+ / Netflix / Youtube / AmazonPrimeVideo / Reddit / ChatGPT* plus *Spotify / Quora / Claude / Gemini / Max / DAZN / ESPN+*
+- Streaming and AI service providers' unlocking and type detection: *TikTok / Disney+ / Netflix / Youtube / AmazonPrimeVideo / Reddit / ChatGPT* plus *Spotify / Quora / Claude / Gemini / Max / DAZN / Twitch*
 - Connectivity tests for multiple email providers: *Gmail / Outlook / Yahoo / Apple / QQ / Mail.ru / AOL / GMX / Mail.com / 163 / Sohu / Sina*
 - Over 400 IP address blacklist database checks
 

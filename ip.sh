@@ -4,6 +4,9 @@
 # Copyright: (C) 2023-2026 xykt (https://github.com/xykt)
 # License:   XYKT Network Copyleft and Sponsorship Preservation License v1.0
 #            (XYCS-1.0) - See LICENSE file in the project root for full terms.
+# XYCS-1.0 Article 3.2(a) | Modified by arimrs on 2026-12-14
+# Unofficial fork, not an official xykt release. Revised Reddit detection and
+# added seven Section 5 services including Twitch, with matching JSON output.
 # MANDATORY NOTICE:
 # Any redistribution or derivative work MUST remain licensed under XYCS-1.0,
 # strictly preserve all latest sponsor ANSI displays (content, styling, timing,
@@ -71,7 +74,7 @@ declare -A claude
 declare -A gemini
 declare -A max
 declare -A dazn
-declare -A espn
+declare -A twitch
 declare IPV4
 declare IPV6
 declare IPV4check=1
@@ -1989,39 +1992,50 @@ dazn[uregion]="${smedia[nodata]}"
 dazn[utype]="${smedia[nodata]}"
 fi
 }
-function MediaUnlockTest_ESPN(){
-local temp_info="$Font_Cyan$Font_B${sinfo[media]}${Font_I}ESPN+ $Font_Suffix"
+function MediaUnlockTest_Twitch(){
+local temp_info="$Font_Cyan$Font_B${sinfo[media]}${Font_I}Twitch $Font_Suffix"
 ((ibar_step+=1))
-show_progress_bar "$temp_info" $((40-6-${sinfo[lmedia]}))&
+show_progress_bar "$temp_info" $((40-7-${sinfo[lmedia]}))&
 bar_pid="$!"&&disown "$bar_pid"
 trap "kill_progress_bar" RETURN
-espn=()
-local checkunlockurl="espn.com"
-local result1=$(Check_DNS_1 $checkunlockurl)
-local result2=$(Check_DNS_2 $checkunlockurl)
-local resultunlocktype=$(Get_Unlock_Type $result1 $result2)
-local resp meta http_code eff_url body region
-resp=$(curl $CurlARG -$1 -sL --compressed --max-time 10 --user-agent "$UA_Browser" \
-  -H 'Accept-Language: en-US,en;q=0.9' \
-  --write-out '\n%{http_code} %{url_effective}' "https://plus.espn.com/" 2>/dev/null)
-meta=$(printf '%s' "$resp"|tail -n 1|tr -d '\r')
-http_code=$(printf '%s' "$meta"|awk '{print $1}')
-eff_url=$(printf '%s' "$meta"|awk '{print $2}')
-body=$(printf '%s' "$resp"|sed '$d')
-region=$(_fallback_region_code)
-if [[ "$eff_url" == *"/denied"* || "$http_code" = "403" ]] || printf '%s' "$body"|grep -qiE 'not available in your region|geo-blocked';then
-espn[ustatus]="${smedia[no]}"
-espn[uregion]="${smedia[nodata]}"
-espn[utype]="${smedia[nodata]}"
-elif [[ "$http_code" = "200" ]];then
-espn[ustatus]="${smedia[yes]}"
-espn[uregion]="$(_format_region_col "$region")"
-espn[utype]="$resultunlocktype"
+twitch=([ustatus]="${smedia[bad]}" [uregion]="${smedia[nodata]}" [utype]="${smedia[nodata]}")
+local resp code body client_id region
+local -a opts=($CurlARG "-$1" -s --compressed --max-time 10
+  --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
+  -H 'Accept-Language: en-US,en;q=0.9' --write-out '\n%{http_code}')
+resp=$(curl "${opts[@]}" -L -H 'Accept: text/html,application/xhtml+xml' \
+  -H 'Sec-Fetch-Mode: navigate' -H 'Sec-Fetch-Dest: document' https://www.twitch.tv/) || return 0
+code=${resp##*$'\n'}
+body=${resp%$'\n'*}
+if [[ $code == 403 || $code == 451 ]] || grep -qiE 'not available in your (region|country)|access denied|geo-blocked' <<< "$body";then
+twitch[ustatus]="${smedia[no]}"
+return
+elif [[ $code == 429 ]];then
+twitch[ustatus]="${smedia[limited]}"
+elif [[ $code == 200 && $body == *'window.__twilight'* ]];then
+# Confirm API access and use Twitch's own location for this connection.
+client_id=$(grep -oE 'clientId="[a-zA-Z0-9]+"' <<< "$body"|head -1|cut -d'"' -f2)
+[[ -n $client_id ]] || return 0
+resp=$(curl "${opts[@]}" -H "Client-ID: $client_id" -H 'Content-Type: application/json' \
+  -H 'Origin: https://www.twitch.tv' -H 'Referer: https://www.twitch.tv/' \
+  --data '{"query":"{ requestInfo { countryCode } }"}' https://gql.twitch.tv/gql) || return 0
+code=${resp##*$'\n'}
+body=${resp%$'\n'*}
+case "$code" in
+200)
+region=$(jq -er '.data.requestInfo.countryCode | select(test("^[A-Za-z]{2}$"))' <<< "$body" 2>/dev/null) || return 0
+twitch[ustatus]="${smedia[yes]}"
+;;
+401|403|429|451) twitch[ustatus]="${smedia[limited]}" ;;
+*) return 0 ;;
+esac
 else
-espn[ustatus]="${smedia[bad]}"
-espn[uregion]="${smedia[nodata]}"
-espn[utype]="${smedia[nodata]}"
+return 0
 fi
+[[ -z $region ]]&&region=$(_fallback_region_code)
+twitch[uregion]="$(_format_region_col "$region")"
+# Fastly returns multiple legitimate addresses for www.twitch.tv.
+twitch[utype]="$(Get_Unlock_Type "$(Check_DNS_1 www.twitch.tv)" "$(Check_DNS_3 twitch.tv)")"
 }
 get_sorted_mx_records(){
 local domain=$1
@@ -2455,10 +2469,10 @@ echo -ne "\r$Font_Cyan${smedia[meida]}$Font_I TikTok   Disney+  Netflix Youtube 
 echo -ne "\r$Font_Cyan${smedia[status]}${tiktok[ustatus]}${disney[ustatus]}${netflix[ustatus]}${youtube[ustatus]}${amazon[ustatus]}${reddit[ustatus]}${chatgpt[ustatus]}$Font_Suffix\n"
 echo -ne "\r$Font_Cyan${smedia[region]}$Font_Green${tiktok[uregion]}${disney[uregion]}${netflix[uregion]}${youtube[uregion]}${amazon[uregion]}${reddit[uregion]}${chatgpt[uregion]}$Font_Suffix\n"
 echo -ne "\r$Font_Cyan${smedia[type]}${tiktok[utype]}${disney[utype]}${netflix[utype]}${youtube[utype]}${amazon[utype]}${reddit[utype]}${chatgpt[utype]}$Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[meida]}$Font_I Spotify   Quora   Claude   Gemini     Max      DAZN     ESPN+  $Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[status]}${spotify[ustatus]}${quora[ustatus]}${claude[ustatus]}${gemini[ustatus]}${max[ustatus]}${dazn[ustatus]}${espn[ustatus]}$Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[region]}$Font_Green${spotify[uregion]}${quora[uregion]}${claude[uregion]}${gemini[uregion]}${max[uregion]}${dazn[uregion]}${espn[uregion]}$Font_Suffix\n"
-echo -ne "\r$Font_Cyan${smedia[type]}${spotify[utype]}${quora[utype]}${claude[utype]}${gemini[utype]}${max[utype]}${dazn[utype]}${espn[utype]}$Font_Suffix\n"
+echo -ne "\r$Font_Cyan${smedia[meida]}$Font_I Spotify   Quora   Claude   Gemini     Max     DAZN    Twitch  $Font_Suffix\n"
+echo -ne "\r$Font_Cyan${smedia[status]}${spotify[ustatus]}${quora[ustatus]}${claude[ustatus]}${gemini[ustatus]}${max[ustatus]}${dazn[ustatus]}${twitch[ustatus]}$Font_Suffix\n"
+echo -ne "\r$Font_Cyan${smedia[region]}$Font_Green${spotify[uregion]}${quora[uregion]}${claude[uregion]}${gemini[uregion]}${max[uregion]}${dazn[uregion]}${twitch[uregion]}$Font_Suffix\n"
+echo -ne "\r$Font_Cyan${smedia[type]}${spotify[utype]}${quora[utype]}${claude[utype]}${gemini[utype]}${max[utype]}${dazn[utype]}${twitch[utype]}$Font_Suffix\n"
 }
 show_mail(){
 echo -ne "\r${smail[title]}\n"
@@ -2843,21 +2857,21 @@ media_updates+=".Media |= . * { Claude: { Status: \"$(clean_ansi "${claude[ustat
 media_updates+=".Media |= . * { Gemini: { Status: \"$(clean_ansi "${gemini[ustatus]:-null}")\" } } | "
 media_updates+=".Media |= . * { Max: { Status: \"$(clean_ansi "${max[ustatus]:-null}")\" } } | "
 media_updates+=".Media |= . * { DAZN: { Status: \"$(clean_ansi "${dazn[ustatus]:-null}")\" } } | "
-media_updates+=".Media |= . * { ESPNPlus: { Status: \"$(clean_ansi "${espn[ustatus]:-null}")\" } } | "
+media_updates+=".Media |= . * { Twitch: { Status: \"$(clean_ansi "${twitch[ustatus]:-null}")\" } } | "
 media_updates+=".Media |= . * { Spotify: { Region: \"$(clean_ansi "${spotify[uregion]//[][]/}")\" } } | "
 media_updates+=".Media |= . * { Quora: { Region: \"$(clean_ansi "${quora[uregion]//[][]/}")\" } } | "
 media_updates+=".Media |= . * { Claude: { Region: \"$(clean_ansi "${claude[uregion]//[][]/}")\" } } | "
 media_updates+=".Media |= . * { Gemini: { Region: \"$(clean_ansi "${gemini[uregion]//[][]/}")\" } } | "
 media_updates+=".Media |= . * { Max: { Region: \"$(clean_ansi "${max[uregion]//[][]/}")\" } } | "
 media_updates+=".Media |= . * { DAZN: { Region: \"$(clean_ansi "${dazn[uregion]//[][]/}")\" } } | "
-media_updates+=".Media |= . * { ESPNPlus: { Region: \"$(clean_ansi "${espn[uregion]//[][]/}")\" } } | "
+media_updates+=".Media |= . * { Twitch: { Region: \"$(clean_ansi "${twitch[uregion]//[][]/}")\" } } | "
 media_updates+=".Media |= . * { Spotify: { Type: \"$(clean_ansi "${spotify[utype]:-null}")\" } } | "
 media_updates+=".Media |= . * { Quora: { Type: \"$(clean_ansi "${quora[utype]:-null}")\" } } | "
 media_updates+=".Media |= . * { Claude: { Type: \"$(clean_ansi "${claude[utype]:-null}")\" } } | "
 media_updates+=".Media |= . * { Gemini: { Type: \"$(clean_ansi "${gemini[utype]:-null}")\" } } | "
 media_updates+=".Media |= . * { Max: { Type: \"$(clean_ansi "${max[utype]:-null}")\" } } | "
 media_updates+=".Media |= . * { DAZN: { Type: \"$(clean_ansi "${dazn[utype]:-null}")\" } } | "
-media_updates+=".Media |= . * { ESPNPlus: { Type: \"$(clean_ansi "${espn[utype]:-null}")\" } } | "
+media_updates+=".Media |= . * { Twitch: { Type: \"$(clean_ansi "${twitch[utype]:-null}")\" } } | "
 if [[ ${smail[local]} -eq 1 ]];then
 mail_updates+=".Mail |= . + { Port25: true } | "
 for service in "${services[@]}";do
@@ -2922,7 +2936,7 @@ MediaUnlockTest_Claude $2
 MediaUnlockTest_Gemini $2
 MediaUnlockTest_Max $2
 MediaUnlockTest_DAZN $2
-MediaUnlockTest_ESPN $2
+MediaUnlockTest_Twitch $2
 check_mail
 [[ $2 -eq 4 ]]&&check_dnsbl "$IP" 50
 echo -ne "$Font_LineClear" 1>&2
@@ -2983,7 +2997,11 @@ if [[ $ERRORcode -ne 0 ]];then
 echo -ne "\r$Font_B$Font_Red${swarn[$ERRORcode]}$Font_Suffix\n"
 exit $ERRORcode
 fi
+if [[ mode_json -eq 1 ]];then
+clear >&2
+else
 clear
+fi
 show_ad
 [[ $IPV4work -ne 0 && $IPV4check -ne 0 ]]&&check_IP "$IPV4" 4
 [[ $IPV6work -ne 0 && $IPV6check -ne 0 ]]&&check_IP "$IPV6" 6
