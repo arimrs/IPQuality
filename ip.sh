@@ -9,6 +9,7 @@
 # added seven Section 5 services including Twitch, with matching JSON output.
 # Modified by Codex on 2026-12-14 for this unofficial fork. Section 5 now
 # groups services by availability. Optional local SVG export uses Gruvbox Dark.
+# Online reports prefer sakurado.top with the original service as fallback.
 # MANDATORY NOTICE:
 # Any redistribution or derivative work MUST remain licensed under XYCS-1.0,
 # strictly preserve all latest sponsor ANSI displays (content, styling, timing,
@@ -3013,9 +3014,16 @@ show_tail)
 fi
 local report_link=""
 [[ mode_json -eq 1 || mode_output -eq 1 || mode_privacy -eq 0 ]]&&save_json
-[[ $mode_lite -eq 0 && mode_privacy -eq 0 ]]&&report_link=$(curl -$2 -s -X POST https://upload.check.place -d "type=ip" --data-urlencode "json=$ipjson" --data-urlencode "content=$ip_report")
+if [[ mode_privacy -eq 0 ]];then
+    if ! report_link=$(printf '%s' "$ip_report" | curl $CurlARG -sS --max-time 15 --data-binary @- -f -H 'Content-Type: text/plain; charset=utf-8' 'https://test.sakurado.top/api/ip/upload?format=text' 2>/dev/null) ||
+       [[ ! $report_link =~ ^https://test\.sakurado\.top/ip/[A-Za-z0-9]{10}\.svg$ ]];then
+        report_link=""
+        [[ $mode_lite -eq 0 ]]&&report_link=$(curl -$2 -s -X POST https://upload.check.place -d "type=ip" --data-urlencode "json=$ipjson" --data-urlencode "content=$ip_report")
+        [[ $report_link == *"https://Report.Check.Place/"* ]]||report_link=""
+    fi
+fi
 [[ mode_json -eq 0 ]]&&echo -ne "\r$ip_report\n"
-[[ mode_json -eq 0 && mode_privacy -eq 0 && $report_link == *"https://Report.Check.Place/"* ]]&&echo -ne "\r${stail[link]}$report_link$Font_Suffix\n"
+[[ mode_json -eq 0 && mode_privacy -eq 0 && -n $report_link ]]&&echo -ne "\r${stail[link]}$report_link$Font_Suffix\n"
 [[ mode_json -eq 1 ]]&&echo -ne "\r$ipjson\n"
 echo -ne "\r\n"
 if [[ mode_output -eq 1 ]];then
